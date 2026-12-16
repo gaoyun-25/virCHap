@@ -3,6 +3,9 @@ virChap is a reference-based viral haplotype reconstruction algorithm for long r
 
 ## Installation
 
+virCHap requires Python 3.11 or newer.
+For the original Python 3.8 environment, please use the v1.0 release.
+
 ### 
 ```
 
@@ -12,18 +15,18 @@ virChap is a reference-based viral haplotype reconstruction algorithm for long r
 
 Two environment YAML files are provided for reproducible installation:
 
-- `environment.yml`: minimal recipe with core dependencies (Python 3.8, samtools, gatk4, bwa, minimap2, LoFreq and Python packages).
+- `environment.yml`: a minimal environment containing the required dependencies.
 - `virchap_environment.yml`: fully resolved environment with exact package versions and build strings.
 
 Create and activate the environment using `environment.yml`:
 ```
+cd virCHap
 conda env create -f environment.yml
 conda activate virchap
-cd virCHap
-pip install . 
+python -m pip install .
 ```
 
-Or reproduce the exact resolved environment:
+Alternatively, reproduce the resolved environment:
 ```
 conda env create -f virchap_environment.yml
 conda activate virchap
@@ -31,40 +34,58 @@ conda activate virchap
 
 ### Installation with pip
 ```
-conda create -n virchap python==3.8
+conda create -n virchap --override-channels \
+  -c conda-forge -c bioconda \
+  python=3.11 pip "karateclub>=1.2.1" \
+  lofreq minimap2 samtools gatk4
 conda activate virchap
-conda install -c bioconda lofreq minimap2 samtools gatk4
-cd virCHap
-pip install .
+python -m pip install .
+```
+
+Verify the installation:
+
+```
+virchap --help
+virchap_pipeline --help
 ```
 
 ### Run without installation
 If you do not wish to install virChap, you can run it directly from the source directory after satisfying the dependencies manually.
 #### Dependencies:
-```
-python==3.8; lofreq; minimap2; samtools; gatk4; karateclub; sortedcontainers; pysam
-conda install -c bioconda lofreq minimap2 samtools gatk4 karateclub
-pip install sortedcontainers pysam
-```
-virChap provides two main entry points depending on your input data:
-#### 1. Using raw reads and a reference (pipeline mode)
-#### Command:
-```
-python virchap_pipeline.py --reference reference.fasta --reads reads.fq --output outdir
-```
-#### 2. Using pre‑aligned BAM, VCF and reference (phasing mode)
+- Python >=3.11
+- samtools
+- GATK4
+- minimap2
+- LoFreq
+- karateclub >=1.2.1
+- pysam >=0.15
+- sortedcontainers
+- networkx
 
-#### Command:
+Create and activate the dependency environment:
+
 ```
-python phase_pipeline.py --bam BAM/SAM --vcf VCF --reference reference.fasta --output outdir
+conda env create -n virchap -f environment.yml
+conda activate virchap
 ```
+
+The following commands can be executed directly from the
+repository root without installing virCHap:
+
+```
+python virchap_pipeline.py --help   (virchap_pipeline)
+python phase_pipeline.py --help   (virchap)  
+```
+
 We recommend using high-quality, pre-filtered VCF inputs, as virCHap does not perform filtering.
+
 ## Detailed usage 
 ```
-Running virchap_pipeline：
+virChap provides two main entry points depending on your input data:
+1. Using raw reads and a reference (pipeline mode):
 usage: virchap_pipeline --reference reference.fasta --reads reads.fq/reads.fq.gz --output outdir [options]
 
-Running virchap:
+2. Using pre-aligned BAM, VCF and reference (phasing mode):
 usage: virchap --bam BAM/SAM --vcf VCF --reference reference.fasta --output outdir [options]
 
 
