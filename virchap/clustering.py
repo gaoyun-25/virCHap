@@ -5,10 +5,7 @@ import multiprocessing
 from collections import defaultdict
 import shutil
 import networkx as nx
-try:
-    from src import community_detection
-except ImportError:
-    import community_detection
+from . import community_detection
 import pysam
 
 def get_similarity(common_pos, consensusA, consensusB, min_ovl, min_sim, min_overlap, min_ovl_len):

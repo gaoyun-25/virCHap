@@ -2,12 +2,7 @@ import os
 import sys
 import argparse
 import subprocess
-try:
-    from src import prepare as prepare
-    from src import clustering as clustering
-except ImportError:
-    import prepare as prepare
-    import clustering as clustering
+from . import prepare, clustering
 
 
 def log_error(message):

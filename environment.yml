@@ -1,17 +1,20 @@
 name: virchap
+
 channels:
   - conda-forge
   - bioconda
-  - defaults
+  - nodefaults
+
 dependencies:
-  - python=3.8
+  - python=3.11
   - pip
+  - setuptools
+  - wheel
   - samtools
   - gatk4
   - minimap2
   - lofreq
   - networkx
-  - pip:
-      - karateclub==1.2.1
-      - "pysam>=0.15,<0.23"
-      - sortedcontainers
+  - karateclub>=1.2.1
+  - pysam>=0.15
+  - sortedcontainers

@@ -22,18 +22,18 @@ if script_dir != os.getcwd():
 
 setup(
     name='virchap',
-    version='1.0',
+    version='1.0.1',
     description='Viral haplotype reconstruction using long reads',
     url='https://github.com/gaoyun-25/virCHap',
     author='Yun Gao',
-    packages=find_packages(),
+    packages=find_packages(include=["virchap", "virchap.*"]),
     install_requires=required,
     entry_points={
         'console_scripts': [
-            'virchap = src.phase_pipeline:main',
-            'virchap_pipeline = src.virchap_pipeline:main',
+            'virchap = virchap.phase_pipeline:main',
+            'virchap_pipeline = virchap.virchap_pipeline:main',
         ],
     },
-    python_requires=">=3.8",
+    python_requires=">=3.11",
 )
 

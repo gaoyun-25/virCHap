@@ -2,44 +2,8 @@ import os
 import sys
 import argparse
 import subprocess
-try:
-    from src import prepare as prepare
-    from src import clustering as clustering
-except ImportError:
-    import prepare as prepare
-    import clustering as clustering
+from . import prepare, clustering
 
-
-def log_error(message):
-    print_stderr(message)
-
-# Print to STDERR
-def print_stderr(message, error=True):
-    if error:
-        print(f"ERROR {message}", file=sys.stderr)
-    else:
-        print(f"{message}", file=sys.stderr)
-
-# Utility to check if a tool is in PATH
-def check_tool_in_path(tool_name):
-    result = subprocess.run(f"which {tool_name}", shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    return result.returncode == 0
-
-# Check if required tools are available
-def check_required_tools():
-    tools = ['virchap', 'lofreq', 'minimap2', 'samtools', 'gatk']
-    missing_tools = [tool for tool in tools if not check_tool_in_path(tool)]
-
-    if missing_tools:
-        log_error(f"The following tools are missing or not in PATH: {', '.join(missing_tools)}")
-        sys.exit(1)
-
-# Run a command and check if it succeeded
-def run_command(command, error_message):
-    p = subprocess.run(command, shell=True)
-    if p.returncode != 0:
-        log_error(error_message)
-        sys.exit(1)
 
 def pipeline(args,ref_len):
     # Create folder
@@ -48,52 +12,45 @@ def pipeline(args,ref_len):
     phased_path = os.path.join(out_dir, "Phased")
     variants_long_read_path = os.path.join(out_dir, "Variants", "Reads")
     variants_path = os.path.join(out_dir, "Variants", "VCF")
-    Bam_path = os.path.join(out_dir, "Mapped")
 
-    all_paths += [out_dir, phased_path, variants_long_read_path, variants_path,Bam_path]
+    all_paths += [out_dir, phased_path, variants_long_read_path, variants_path]
 
     for path in all_paths:
         os.makedirs(path, exist_ok=True)
 
-    bam_file = os.path.join(Bam_path, "minimap2.sorted.bam")
-    vcf_file = os.path.join(variants_path, "lofreq.vcf")
+    if not os.path.isfile(args.ref_file+".dict"):
+        p=subprocess.run(["gatk","CreateSequenceDictionary","-R",args.ref_file],stderr=subprocess.PIPE,stdout=subprocess.PIPE, universal_newlines=True)
 
-    # BAM file
-    if not os.path.exists(bam_file):
-        run_command(
-            f"minimap2 -a {args.ref_file} {args.reads_file} -t {args.threads} | samtools sort -@ {args.threads} -o {bam_file}",
-            "Alignment or BAM sorting failed"
-        )
-
-    if not os.path.exists(bam_file + ".bai"):
-        run_command(f"samtools index {bam_file}", "BAM file indexing failed")
-
-    # VCF file
-    if not os.path.exists(vcf_file): 
-        run_command(f"lofreq call -B -f {args.ref_file} {bam_file} -o {vcf_file} --force-overwrite", "LoFreq variant calling failed")
+    if "SNPs" in args.vcf_file:
+        variants_snp_vcf_file = args.vcf_file
+    else:
+        variants_snp_vcf_file = os.path.join(variants_path, args.out_name+".SNPs.vcf")
+        p = subprocess.run(["gatk","SelectVariants","-R",args.ref_file,"--variant",args.vcf_file,"-O",variants_snp_vcf_file,"--select-type-to-include","SNP"],stderr=subprocess.PIPE,stdout=subprocess.PIPE,universal_newlines=True)
+        prepare.get_snpVCF_from_vcf(args.vcf_file,variants_snp_vcf_file)
 
     # Extract heterozygous positions (vcf sam 都是1-index)
     variants_positions_file = os.path.join(variants_path, args.out_name+".hetSNPs.positions.vcf.tsv")
-    prepare.get_variants_positions(vcf_file, variants_positions_file)
+    prepare.get_variants_positions(variants_snp_vcf_file, variants_positions_file)
 
     # #Reduce long reads to their heterozygous SNPs
     reduced_long_reads_file = os.path.join(variants_long_read_path, args.out_name+".hetPositions.SNPxLongReads.vcf.chr.tsv")
-    prepare.reduce_long_reads_to_SNPS(bam_file, variants_positions_file, reduced_long_reads_file, args.use_supplementary, args.min_mapq)
+    prepare.reduce_long_reads_to_SNPS(args.bam_file, variants_positions_file, reduced_long_reads_file, args.use_supplementary, args.min_mapq)
 
     split_number = 5
-    clustering.phasing(reduced_long_reads_file, bam_file,args.threads, out_dir, args.out_name, args.max_ID, args.min_len, args.min_ovl, args.min_sim, args.min_overlap_len, args.min_ovl_len, args.min_sim_first, args.min_abundance,args.min_overlap_len_first,args.min_ovl_len_first,split_number,ref_len)
+    clustering.phasing(reduced_long_reads_file, args.bam_file,args.threads, out_dir, args.out_name, args.max_ID, args.min_len, args.min_ovl, args.min_sim, args.min_overlap_len, args.min_ovl_len, args.min_sim_first, args.min_abundance,args.min_overlap_len_first,args.min_ovl_len_first,split_number,ref_len)
 
     return None
 
 
 def main():
-    parser = argparse.ArgumentParser(prog='virchap_pipeline',
-        usage="virchap_pipeline --reference reference.fasta --reads reads.fq --output outdir [options]",
-        description="Viral haplotype reconstruction tool using reads and reference as input.",
+    parser = argparse.ArgumentParser(prog='virchap',
+        usage="virchap --bam BAM/SAM --vcf VCF --reference reference.fasta --output outdir [options]",
+        description="Viral haplotype reconstruction tool using BAM, VCF and reference as input",
     )
     # required
+    parser.add_argument('--bam', required=True, dest='bam_file', help='BAM or SAM with long reads.')
+    parser.add_argument('--vcf', required=True, dest='vcf_file', help='VCF file with variants to be phased.')
     parser.add_argument('--reference', '-r', required=True, dest='ref_file', help='Reference file (fasta).')
-    parser.add_argument('-i', '--reads', required=True, dest='reads_file', help='Input reads')
     parser.add_argument('--output', '-o', required=True, dest='output_dir', help='Output folder path.')
 
     # optional
